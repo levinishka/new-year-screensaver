@@ -134,6 +134,12 @@ window.addEventListener('keydown', async (e) => {
     characters.summonSheep();
   } else if (key === 'd' || key === 'в') {
     characters.summonDedMoroz();
+  } else if (key === 'c' || key === 'с') {
+    characters.summonSnegurochka();
+  } else if (key === 'p' || key === 'з') {
+    characters.summonPenguin();
+  } else if (key === 'o' || key === 'щ') {
+    characters.summonOwl();
   } else if (key === 'g' || key === 'п') {
     characters.summonCameo();
   } else if (key === 'w' || key === 'ц') {

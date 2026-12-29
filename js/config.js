@@ -21,6 +21,21 @@ export const CONFIG = {
   dedMorozIntervalMaxMs: 330 * 1000, // до 5.5 минут
   dedMorozInitialDelayMs: 75 * 1000, // первый выход через 75 секунд после старта
 
+  // Прогулка Снегурочки внизу экрана
+  snegurochkaIntervalMinMs: 220 * 1000,
+  snegurochkaIntervalMaxMs: 340 * 1000,
+  snegurochkaInitialDelayMs: 110 * 1000,
+
+  // Прогулка пингвинёнка внизу экрана
+  penguinIntervalMinMs: 170 * 1000,
+  penguinIntervalMaxMs: 280 * 1000,
+  penguinInitialDelayMs: 40 * 1000,
+
+  // Полёт полярной совы в верхней части экрана
+  owlIntervalMinMs: 190 * 1000,
+  owlIntervalMaxMs: 310 * 1000,
+  owlInitialDelayMs: 90 * 1000,
+
   // Появление ёлочки или снеговика внизу экрана
   cameoIntervalMinMs: 180 * 1000, // от 3 минут
   cameoIntervalMaxMs: 300 * 1000, // до 5 минут

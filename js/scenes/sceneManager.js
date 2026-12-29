@@ -6,6 +6,9 @@ import { FireworksCityScene } from './fireworksCity.js';
 import { CozyWindowScene } from './cozyWindow.js';
 import { CitySquareScene } from './citySquare.js';
 import { WinterTrainScene } from './winterTrain.js';
+import { IceRinkScene } from './iceRink.js';
+import { MountainChaletScene } from './mountainChalet.js';
+import { SparklersCandlesScene } from './sparklersCandles.js';
 
 export class SceneManager {
   constructor(onSceneChange) {
@@ -18,6 +21,9 @@ export class SceneManager {
       new CozyWindowScene(),
       new CitySquareScene(),
       new WinterTrainScene(),
+      new IceRinkScene(),
+      new MountainChaletScene(),
+      new SparklersCandlesScene(),
     ];
     this.fireworksIndex = this.scenes.indexOf(this.fireworksScene);
     this.currentIndex = 0;

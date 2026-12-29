@@ -11,6 +11,9 @@ export class CharactersLayer {
       dedMoroz: loadSceneImage('assets/characters/ded-moroz.png'),
       tree: loadSceneImage('assets/characters/tree.png'),
       snowman: loadSceneImage('assets/characters/snowman.png'),
+      snegurochka: loadSceneImage('assets/characters/snegurochka.png'),
+      owl: loadSceneImage('assets/characters/owl.png'),
+      penguin: loadSceneImage('assets/characters/penguin.png'),
     };
     this.useRiggedSheep = true;
     this.sheepRig = null;
@@ -37,11 +40,44 @@ export class CharactersLayer {
       this.snowmanRig = this.buildSnowmanRig(this.sprites.snowman.img);
     }
 
+    this.snegurochkaRig = null;
+    this.sprites.snegurochka.img.addEventListener('load', () => {
+      this.snegurochkaRig = this.buildSnegurochkaRig(this.sprites.snegurochka.img);
+    });
+    if (this.sprites.snegurochka.ready) {
+      this.snegurochkaRig = this.buildSnegurochkaRig(this.sprites.snegurochka.img);
+    }
+
+    this.penguinRig = null;
+    this.sprites.penguin.img.addEventListener('load', () => {
+      this.penguinRig = this.buildPenguinRig(this.sprites.penguin.img);
+    });
+    if (this.sprites.penguin.ready) {
+      this.penguinRig = this.buildPenguinRig(this.sprites.penguin.img);
+    }
+
+    this.owlRig = null;
+    this.sprites.owl.img.addEventListener('load', () => {
+      this.owlRig = this.buildOwlRig(this.sprites.owl.img);
+    });
+    if (this.sprites.owl.ready) {
+      this.owlRig = this.buildOwlRig(this.sprites.owl.img);
+    }
+
     this.sheep = null;
     this.sheepTimerMs = CONFIG.sheepInitialDelayMs;
 
     this.dedMoroz = null;
     this.dedMorozTimerMs = CONFIG.dedMorozInitialDelayMs;
+
+    this.snegurochka = null;
+    this.snegurochkaTimerMs = CONFIG.snegurochkaInitialDelayMs;
+
+    this.penguin = null;
+    this.penguinTimerMs = CONFIG.penguinInitialDelayMs;
+
+    this.owl = null;
+    this.owlTimerMs = CONFIG.owlInitialDelayMs;
 
     this.cameo = null;
     this.cameoTimerMs = CONFIG.cameoInitialDelayMs;
@@ -317,28 +353,359 @@ export class CharactersLayer {
     return { iw, ih, body, arms };
   }
 
+  buildBootRig(img, defs, featherTop = 0.015, featherBottom = 0.015, legFadeStop = 0.22) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+
+    const body = document.createElement('canvas');
+    body.width = iw;
+    body.height = ih;
+    const bctx = body.getContext('2d');
+    bctx.drawImage(img, 0, 0);
+
+    bctx.save();
+    bctx.globalCompositeOperation = 'destination-out';
+    for (const d of defs) {
+      const lx = d.x0 * iw;
+      const lw = (d.x1 - d.x0) * iw;
+      const yTop = (d.cutY - featherTop) * ih;
+      const ySolid = (d.cutY + featherBottom) * ih;
+      const grad = bctx.createLinearGradient(0, yTop, 0, ySolid);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 1)');
+      bctx.fillStyle = grad;
+      bctx.fillRect(lx, yTop, lw, ySolid - yTop);
+      bctx.fillStyle = 'rgba(0, 0, 0, 1)';
+      bctx.fillRect(lx, ySolid, lw, ih - ySolid + 2);
+    }
+    bctx.restore();
+
+    const legs = defs.map((d) => {
+      const sx = Math.floor(d.x0 * iw);
+      const sy = Math.floor(d.y0 * ih);
+      const sw = Math.ceil((d.x1 - d.x0) * iw);
+      const sh = Math.ceil((d.y1 - d.y0) * ih);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, sw);
+      canvas.height = Math.max(1, sh);
+      const lctx = canvas.getContext('2d');
+      lctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      lctx.save();
+      lctx.globalCompositeOperation = 'destination-in';
+      const grad = lctx.createLinearGradient(0, 0, 0, sh);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(legFadeStop, 'rgba(0, 0, 0, 1)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 1)');
+      lctx.fillStyle = grad;
+      lctx.fillRect(0, 0, sw, sh);
+      lctx.restore();
+
+      return {
+        canvas,
+        sx,
+        sy,
+        sw,
+        sh,
+        px: d.px * iw,
+        py: d.py * ih,
+        phase: d.phase,
+      };
+    });
+
+    return { iw, ih, body, legs };
+  }
+
+  buildSnegurochkaRig(img) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+
+    // Полигональное разделение по реальному диагональному зазору между сапожками
+    const defs = [
+      // Задний (правый) сапожок рисуется первым
+      {
+        cutY: 0.835,
+        px: 0.58,
+        py: 0.825,
+        phase: Math.PI,
+        poly: [
+          [0.485, 0.815],
+          [0.76, 0.815],
+          [0.76, 0.985],
+          [0.535, 0.985],
+          [0.485, 0.91],
+        ],
+      },
+      // Передний (левый) сапожок рисуется поверх заднего
+      {
+        cutY: 0.84,
+        px: 0.38,
+        py: 0.83,
+        phase: 0,
+        poly: [
+          [0.28, 0.82],
+          [0.485, 0.82],
+          [0.485, 0.91],
+          [0.535, 0.96],
+          [0.535, 1.0],
+          [0.28, 1.0],
+        ],
+      },
+    ];
+
+    const tracePoly = (c, poly, offX = 0, offY = 0) => {
+      c.beginPath();
+      poly.forEach(([x, y], i) => {
+        const px = x * iw - offX;
+        const py = y * ih - offY;
+        if (i === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      });
+      c.closePath();
+    };
+
+    const body = document.createElement('canvas');
+    body.width = iw;
+    body.height = ih;
+    const bctx = body.getContext('2d');
+    bctx.drawImage(img, 0, 0);
+
+    bctx.save();
+    bctx.globalCompositeOperation = 'destination-out';
+    for (const d of defs) {
+      bctx.save();
+      tracePoly(bctx, d.poly);
+      bctx.clip();
+      const yTop = (d.cutY - 0.015) * ih;
+      const ySolid = (d.cutY + 0.015) * ih;
+      const grad = bctx.createLinearGradient(0, yTop, 0, ySolid);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 1)');
+      bctx.fillStyle = grad;
+      bctx.fillRect(0, yTop, iw, ySolid - yTop);
+      bctx.fillStyle = 'rgba(0, 0, 0, 1)';
+      bctx.fillRect(0, ySolid, iw, ih - ySolid + 2);
+      bctx.restore();
+    }
+    bctx.restore();
+
+    const legs = defs.map((d) => {
+      const xs = d.poly.map((p) => p[0]);
+      const ys = d.poly.map((p) => p[1]);
+      const sx = Math.floor(Math.min(...xs) * iw);
+      const sy = Math.floor(Math.min(...ys) * ih);
+      const sw = Math.ceil((Math.max(...xs) - Math.min(...xs)) * iw);
+      const sh = Math.ceil((Math.max(...ys) - Math.min(...ys)) * ih);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, sw);
+      canvas.height = Math.max(1, sh);
+      const lctx = canvas.getContext('2d');
+      lctx.save();
+      tracePoly(lctx, d.poly, sx, sy);
+      lctx.clip();
+      lctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      lctx.restore();
+
+      lctx.save();
+      lctx.globalCompositeOperation = 'destination-in';
+      const grad = lctx.createLinearGradient(0, 0, 0, sh);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(0.2, 'rgba(0, 0, 0, 1)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 1)');
+      lctx.fillStyle = grad;
+      lctx.fillRect(0, 0, sw, sh);
+      lctx.restore();
+
+      return {
+        canvas,
+        sx,
+        sy,
+        sw,
+        sh,
+        px: d.px * iw,
+        py: d.py * ih,
+        phase: d.phase,
+      };
+    });
+
+    return { iw, ih, body, legs };
+  }
+
+  buildOwlRig(img) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+
+    // Полигоны обоих крыльев (не задевают голову и хвостик красного шарфа)
+    const defs = [
+      {
+        isRight: false,
+        px: 0.43,
+        py: 0.48,
+        cutPoly: [
+          [0.0, 0.0],
+          [0.45, 0.0],
+          [0.45, 0.44],
+          [0.36, 0.63],
+          [0.0, 0.59],
+        ],
+        wingPoly: [
+          [0.0, 0.0],
+          [0.48, 0.0],
+          [0.48, 0.47],
+          [0.39, 0.65],
+          [0.0, 0.59],
+        ],
+      },
+      {
+        isRight: true,
+        px: 0.75,
+        py: 0.46,
+        cutPoly: [
+          [0.74, 0.12],
+          [1.0, 0.12],
+          [1.0, 0.6],
+          [0.77, 0.57],
+          [0.74, 0.34],
+        ],
+        wingPoly: [
+          [0.71, 0.12],
+          [1.0, 0.12],
+          [1.0, 0.6],
+          [0.74, 0.57],
+          [0.71, 0.34],
+        ],
+      },
+    ];
+
+    const tracePoly = (c, poly, offX = 0, offY = 0) => {
+      c.beginPath();
+      poly.forEach(([x, y], i) => {
+        const px = x * iw - offX;
+        const py = y * ih - offY;
+        if (i === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      });
+      c.closePath();
+    };
+
+    const body = document.createElement('canvas');
+    body.width = iw;
+    body.height = ih;
+    const bctx = body.getContext('2d');
+    bctx.drawImage(img, 0, 0);
+
+    bctx.save();
+    bctx.globalCompositeOperation = 'destination-out';
+    for (const d of defs) {
+      tracePoly(bctx, d.cutPoly);
+      bctx.fill();
+    }
+    bctx.restore();
+
+    const wings = defs.map((d) => {
+      const xs = d.wingPoly.map((p) => p[0]);
+      const ys = d.wingPoly.map((p) => p[1]);
+      const sx = Math.floor(Math.min(...xs) * iw);
+      const sy = Math.floor(Math.min(...ys) * ih);
+      const sw = Math.ceil((Math.max(...xs) - Math.min(...xs)) * iw);
+      const sh = Math.ceil((Math.max(...ys) - Math.min(...ys)) * ih);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, sw);
+      canvas.height = Math.max(1, sh);
+      const wctx = canvas.getContext('2d');
+      tracePoly(wctx, d.wingPoly, sx, sy);
+      wctx.clip();
+      wctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      return {
+        canvas,
+        sx,
+        sy,
+        sw,
+        sh,
+        px: d.px * iw,
+        py: d.py * ih,
+        isRight: d.isRight,
+      };
+    });
+
+    return { iw, ih, body, wings };
+  }
+
+  buildPenguinRig(img) {
+    return this.buildBootRig(
+      img,
+      [
+        { x0: 0.28, x1: 0.54, y0: 0.91, y1: 1.0, cutY: 0.935, px: 0.41, py: 0.92, phase: 0 },
+        { x0: 0.59, x1: 0.87, y0: 0.895, y1: 0.985, cutY: 0.92, px: 0.71, py: 0.91, phase: Math.PI },
+      ],
+      0.015,
+      0.012,
+      0.24
+    );
+  }
+
   resize(w, h) {
     this.w = w;
     this.h = h;
   }
 
+  clearOtherGuestsForFinale() {
+    this.cameo = null;
+    const exitSpeed = Math.max(280, this.w * 0.22);
+
+    if (this.snegurochka) {
+      this.snegurochka.exiting = true;
+      this.snegurochka.pausing = 0;
+      this.snegurochka.magicTimer = 0;
+      this.snegurochka.dir = this.snegurochka.x < this.w * 0.5 ? -1 : 1;
+      this.snegurochka.speed = exitSpeed;
+    }
+
+    if (this.penguin) {
+      this.penguin.exiting = true;
+      this.penguin.pausing = 0;
+      this.penguin.slideTimer = 0;
+      this.penguin.dir = this.penguin.x < this.w * 0.5 ? -1 : 1;
+      this.penguin.speed = exitSpeed;
+    }
+
+    if (this.owl) {
+      this.owl.exiting = true;
+      this.owl.swoopTimer = 0;
+      this.owl.dir = this.owl.x < this.w * 0.5 ? -1 : 1;
+      this.owl.speed = exitSpeed;
+    }
+  }
+
   setFinaleMode(enabled) {
     this.finaleMode = enabled;
+    const briskSpeed = Math.max(220, this.w * 0.16);
     if (enabled) {
+      this.clearOtherGuestsForFinale();
+
       if (!this.sheep) {
-        this.summonSheep({ brisk: true });
+        this.summonSheep({ brisk: true, dir: 1 });
       } else {
         this.sheep.pausing = 0;
-        this.sheep.speed = 135;
+        this.sheep.jumpTimer = 0;
+        this.sheep.speed = briskSpeed;
       }
 
       if (!this.dedMoroz) {
-        this.summonDedMoroz({ brisk: true });
+        this.summonDedMoroz({ brisk: true, dir: -1 });
       } else {
         this.dedMoroz.state = 'walking';
         this.dedMoroz.sleighLift = 0;
         this.dedMoroz.pausing = 0;
-        this.dedMoroz.speed = 120;
+        this.dedMoroz.magicTimer = 0;
+        this.dedMoroz.speed = briskSpeed;
       }
 
       if (!this.finaleTree) {
@@ -354,18 +721,23 @@ export class CharactersLayer {
 
   setCelebrationMode(enabled) {
     this.celebrationMode = enabled;
+    const briskSpeed = Math.max(220, this.w * 0.16);
     if (enabled) {
+      this.clearOtherGuestsForFinale();
+
       if (!this.sheep) {
-        this.summonSheep({ brisk: true });
+        this.summonSheep({ brisk: true, dir: 1 });
       } else {
+        this.sheep.speed = briskSpeed;
         this.triggerSheepJump(0.75);
       }
 
       if (!this.dedMoroz) {
-        this.summonDedMoroz({ brisk: true });
+        this.summonDedMoroz({ brisk: true, dir: -1 });
       } else {
         this.dedMoroz.state = 'walking';
         this.dedMoroz.sleighLift = 0;
+        this.dedMoroz.speed = briskSpeed;
       }
       this.triggerDedMorozMagic(1.4);
       if (!this.finaleTree) {
@@ -452,12 +824,12 @@ export class CharactersLayer {
       return;
     }
 
-    const dir = Math.random() < 0.5 ? 1 : -1;
+    const dir = options.dir !== undefined ? options.dir : Math.random() < 0.5 ? 1 : -1;
     const scale = clamp(Math.min(this.w, this.h) / 840, 0.78, 1.38);
     this.sheep = {
       dir,
       x: dir === 1 ? -110 : this.w + 110,
-      speed: options.brisk ? 135 : rand(76, 102),
+      speed: options.brisk ? Math.max(220, this.w * 0.16) : rand(76, 102),
       scale,
       walkPhase: 0,
       blinkTimer: rand(1.5, 4),
@@ -476,13 +848,13 @@ export class CharactersLayer {
       return;
     }
 
-    const dir = Math.random() < 0.5 ? 1 : -1;
+    const dir = options.dir !== undefined ? options.dir : Math.random() < 0.5 ? 1 : -1;
     const scale = clamp(Math.min(this.w, this.h) / 840, 0.8, 1.35);
     this.dedMoroz = {
       state: 'walking', // 'walking' | 'boarding' | 'sleigh'
       dir,
       x: dir === 1 ? -130 : this.w + 130,
-      speed: options.brisk ? 120 : rand(62, 82),
+      speed: options.brisk ? Math.max(220, this.w * 0.16) : rand(62, 82),
       scale,
       walkPhase: 0,
       pauseTimer: rand(5, 10),
@@ -493,6 +865,95 @@ export class CharactersLayer {
       boardingDuration: 1.15,
       sleighSpeed: 120,
       sleighLift: 0,
+    };
+  }
+
+  triggerSnegurochkaMagic(duration = 1.15) {
+    if (!this.snegurochka) return;
+    const sn = this.snegurochka;
+    sn.magicTimer = duration;
+    sn.pausing = Math.max(sn.pausing, duration * 0.9);
+    this.spawnSparkleBurst(sn.x, this.h - 115 * sn.scale, 22, '190, 238, 255');
+  }
+
+  summonSnegurochka() {
+    if (this.snegurochka) {
+      this.triggerSnegurochkaMagic(1.15);
+      return;
+    }
+
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const scale = clamp(Math.min(this.w, this.h) / 840, 0.8, 1.35);
+    this.snegurochka = {
+      dir,
+      x: dir === 1 ? -120 : this.w + 120,
+      speed: rand(64, 84),
+      scale,
+      walkPhase: 0,
+      pauseTimer: rand(4.5, 8.5),
+      pausing: 0,
+      magicTimer: 0,
+      puffCooldown: 0,
+    };
+  }
+
+  triggerPenguinSlide(duration = 1.35) {
+    if (!this.penguin) return;
+    const p = this.penguin;
+    p.slideTimer = duration;
+    p.slideDuration = duration;
+    p.pausing = 0;
+    this.spawnSparkleBurst(p.x - p.dir * 20 * p.scale, this.h - 24 * p.scale, 12, '230, 245, 255');
+  }
+
+  summonPenguin() {
+    if (this.penguin) {
+      this.triggerPenguinSlide(1.35);
+      return;
+    }
+
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const scale = clamp(Math.min(this.w, this.h) / 840, 0.8, 1.32);
+    this.penguin = {
+      dir,
+      x: dir === 1 ? -100 : this.w + 100,
+      speed: rand(68, 90),
+      scale,
+      walkPhase: 0,
+      pauseTimer: rand(4, 7.5),
+      pausing: 0,
+      slideTimer: 0,
+      slideDuration: 1.35,
+      puffCooldown: 0,
+    };
+  }
+
+  triggerOwlSwoop() {
+    if (!this.owl) return;
+    const o = this.owl;
+    o.swoopTimer = 1.1;
+    this.spawnSparkleBurst(o.x, o.y, 16, '220, 240, 255');
+  }
+
+  summonOwl() {
+    if (this.owl) {
+      this.triggerOwlSwoop();
+      return;
+    }
+
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const scale = clamp(Math.min(this.w, this.h) / 860, 0.72, 1.2);
+    const baseY = clamp(this.h * 0.105, 52, 118);
+    this.owl = {
+      dir,
+      x: dir === 1 ? -140 : this.w + 140,
+      baseY,
+      y: baseY,
+      speed: rand(120, 155),
+      scale,
+      flapPhase: 0,
+      swoopTimer: 0,
+      puffCooldown: 0,
     };
   }
 
@@ -515,7 +976,7 @@ export class CharactersLayer {
   update(dt, isFinale) {
     const dtMs = dt * 1000;
 
-    if (!isFinale) {
+    if (!isFinale && !this.celebrationMode) {
       if (!this.sheep) {
         this.sheepTimerMs -= dtMs;
         if (this.sheepTimerMs <= 0) {
@@ -529,6 +990,33 @@ export class CharactersLayer {
         if (this.dedMorozTimerMs <= 0) {
           this.summonDedMoroz();
           this.dedMorozTimerMs = rand(CONFIG.dedMorozIntervalMinMs, CONFIG.dedMorozIntervalMaxMs);
+        }
+      }
+
+      if (!this.snegurochka) {
+        this.snegurochkaTimerMs -= dtMs;
+        if (this.snegurochkaTimerMs <= 0) {
+          this.summonSnegurochka();
+          this.snegurochkaTimerMs = rand(
+            CONFIG.snegurochkaIntervalMinMs,
+            CONFIG.snegurochkaIntervalMaxMs
+          );
+        }
+      }
+
+      if (!this.penguin) {
+        this.penguinTimerMs -= dtMs;
+        if (this.penguinTimerMs <= 0) {
+          this.summonPenguin();
+          this.penguinTimerMs = rand(CONFIG.penguinIntervalMinMs, CONFIG.penguinIntervalMaxMs);
+        }
+      }
+
+      if (!this.owl) {
+        this.owlTimerMs -= dtMs;
+        if (this.owlTimerMs <= 0) {
+          this.summonOwl();
+          this.owlTimerMs = rand(CONFIG.owlIntervalMinMs, CONFIG.owlIntervalMaxMs);
         }
       }
 
@@ -554,24 +1042,20 @@ export class CharactersLayer {
         s.jumpTimer = Math.max(0, s.jumpTimer - dt);
       }
 
-      if (this.finaleMode) {
-        // Во время 12-секундного финала барашек выбегает к левому центру и приплясывает
-        const targetMin = this.w * 0.32;
-        const targetMax = this.w * 0.43;
-        if (s.x < targetMin) {
-          s.dir = 1;
-          s.x += s.speed * dt;
-          s.walkPhase += dt * 9.5;
-          s.pausing = 0;
-        } else if (s.x > targetMax) {
-          s.dir = -1;
-          s.x -= s.speed * dt;
+      if (this.finaleMode || this.celebrationMode) {
+        // В финале и полночь барашек всегда приходит точно на левую позицию (36%)
+        const targetX = this.w * 0.36;
+        const dx = targetX - s.x;
+        if (Math.abs(dx) > 4) {
+          const step = Math.max(s.speed, 220) * dt;
+          s.dir = dx > 0 ? 1 : -1;
+          s.x += Math.sign(dx) * Math.min(Math.abs(dx), step);
           s.walkPhase += dt * 9.5;
           s.pausing = 0;
         } else {
+          s.x = targetX;
           s.dir = 1;
           s.pausing = 1;
-          s.walkPhase += dt * 10;
         }
       } else if (s.pausing > 0) {
         s.pausing -= dt;
@@ -581,8 +1065,9 @@ export class CharactersLayer {
 
         s.pauseTimer -= dt;
         if (s.pauseTimer <= 0 && s.x > this.w * 0.2 && s.x < this.w * 0.8) {
-          s.pausing = 1.6;
-          s.pauseTimer = rand(6, 12);
+          // Автоматический весёлый прыжок вместо скучной остановки
+          this.triggerSheepJump(0.7);
+          s.pauseTimer = rand(5.5, 10.5);
         }
 
         s.puffCooldown -= dt;
@@ -617,23 +1102,20 @@ export class CharactersLayer {
         d.magicTimer = Math.max(0, d.magicTimer - dt);
       }
 
-      if (this.finaleMode) {
-        // Во время 12-секундного финала Дед Мороз выходит к правому центру
+      if (this.finaleMode || this.celebrationMode) {
+        // В финале и полночь Дед Мороз всегда приходит точно на правую позицию (64%)
         d.state = 'walking';
         d.sleighLift = 0;
-        const targetMin = this.w * 0.57;
-        const targetMax = this.w * 0.68;
-        if (d.x < targetMin) {
-          d.dir = 1;
-          d.x += d.speed * dt;
-          d.walkPhase += dt * 8.5;
-          d.pausing = 0;
-        } else if (d.x > targetMax) {
-          d.dir = -1;
-          d.x -= d.speed * dt;
+        const targetX = this.w * 0.64;
+        const dx = targetX - d.x;
+        if (Math.abs(dx) > 4) {
+          const step = Math.max(d.speed, 220) * dt;
+          d.dir = dx > 0 ? 1 : -1;
+          d.x += Math.sign(dx) * Math.min(Math.abs(dx), step);
           d.walkPhase += dt * 8.5;
           d.pausing = 0;
         } else {
+          d.x = targetX;
           d.dir = -1;
           d.pausing = 1;
         }
@@ -646,8 +1128,9 @@ export class CharactersLayer {
 
           d.pauseTimer -= dt;
           if (d.pauseTimer <= 0 && d.x > this.w * 0.22 && d.x < this.w * 0.72) {
-            d.pausing = 1.8;
-            d.pauseTimer = rand(7, 13);
+            // Автоматический взмах волшебным посохом вместо простой остановки
+            this.triggerDedMorozMagic(1.15);
+            d.pauseTimer = rand(6.5, 11.5);
           }
 
           d.puffCooldown -= dt;
@@ -707,6 +1190,114 @@ export class CharactersLayer {
         if ((d.dir === 1 && d.x > this.w + 220) || (d.dir === -1 && d.x < -220)) {
           this.dedMoroz = null;
         }
+      }
+    }
+
+    // Обновление Снегурочки
+    if (this.snegurochka) {
+      const sn = this.snegurochka;
+      if (sn.magicTimer > 0) sn.magicTimer = Math.max(0, sn.magicTimer - dt);
+
+      if (sn.pausing > 0) {
+        sn.pausing -= dt;
+      } else {
+        sn.x += sn.dir * sn.speed * dt;
+        sn.walkPhase += dt * 6.2;
+
+        if (!sn.exiting) {
+          sn.pauseTimer -= dt;
+          if (sn.pauseTimer <= 0 && sn.x > this.w * 0.2 && sn.x < this.w * 0.8) {
+            this.triggerSnegurochkaMagic(1.15);
+            sn.pauseTimer = rand(6, 11);
+          }
+        }
+
+        sn.puffCooldown -= dt;
+        if (sn.puffCooldown <= 0) {
+          this.snowPuffs.push({
+            x: sn.x - sn.dir * 14 * sn.scale,
+            y: this.h - 24 * sn.scale,
+            vx: -sn.dir * rand(8, 18),
+            vy: -rand(14, 28),
+            r: rand(1.8, 3.8),
+            alpha: 0.75,
+            color: '195, 238, 255',
+          });
+          sn.puffCooldown = 0.3;
+        }
+      }
+
+      if ((sn.dir === 1 && sn.x > this.w + 150) || (sn.dir === -1 && sn.x < -150)) {
+        this.snegurochka = null;
+      }
+    }
+
+    // Обновление пингвинёнка (переваливается и сам прокатывается на животике)
+    if (this.penguin) {
+      const p = this.penguin;
+      if (p.slideTimer > 0) {
+        p.slideTimer = Math.max(0, p.slideTimer - dt);
+        const slideSpeed = p.speed * 2.25;
+        p.x += p.dir * slideSpeed * dt;
+
+        p.puffCooldown -= dt;
+        if (p.puffCooldown <= 0) {
+          this.snowPuffs.push({
+            x: p.x - p.dir * 26 * p.scale,
+            y: this.h - 18 * p.scale,
+            vx: -p.dir * rand(22, 55),
+            vy: -rand(16, 36),
+            r: rand(2.5, 5.2),
+            alpha: 0.85,
+            color: '235, 245, 255',
+          });
+          p.puffCooldown = 0.06;
+        }
+      } else if (p.pausing > 0) {
+        p.pausing -= dt;
+      } else {
+        p.x += p.dir * p.speed * dt;
+        p.walkPhase += dt * 7.8;
+
+        if (!p.exiting) {
+          p.pauseTimer -= dt;
+          if (p.pauseTimer <= 0 && p.x > this.w * 0.18 && p.x < this.w * 0.82) {
+            this.triggerPenguinSlide(1.35);
+            p.pauseTimer = rand(5.5, 10);
+          }
+        }
+      }
+
+      if ((p.dir === 1 && p.x > this.w + 150) || (p.dir === -1 && p.x < -150)) {
+        this.penguin = null;
+      }
+    }
+
+    // Обновление полярной совы в верхней части экрана
+    if (this.owl) {
+      const o = this.owl;
+      o.flapPhase += dt * 7.2;
+      if (o.swoopTimer > 0) o.swoopTimer = Math.max(0, o.swoopTimer - dt);
+      const swoopOffset = o.swoopTimer > 0 ? Math.sin((1 - o.swoopTimer / 1.1) * Math.PI) * 28 : 0;
+      o.x += o.dir * o.speed * dt;
+      o.y = o.baseY + Math.sin(o.flapPhase * 0.45) * 14 + swoopOffset;
+
+      o.puffCooldown -= dt;
+      if (o.puffCooldown <= 0) {
+        this.snowPuffs.push({
+          x: o.x - o.dir * 32 * o.scale,
+          y: o.y + rand(-10, 10),
+          vx: -o.dir * rand(12, 28),
+          vy: rand(-8, 12),
+          r: rand(1.6, 3.2),
+          alpha: 0.72,
+          color: '220, 240, 255',
+        });
+        o.puffCooldown = 0.14;
+      }
+
+      if ((o.dir === 1 && o.x > this.w + 180) || (o.dir === -1 && o.x < -180)) {
+        this.owl = null;
       }
     }
 
@@ -777,12 +1368,24 @@ export class CharactersLayer {
       ctx.fill();
     }
 
+    if (this.owl) {
+      this.drawOwl(ctx, timeSec);
+    }
+
+    if (this.snegurochka) {
+      this.drawSnegurochka(ctx, timeSec);
+    }
+
     if (this.dedMoroz) {
       if (this.dedMoroz.state === 'sleigh') {
         this.drawDedMorozSleigh(ctx, timeSec);
       } else {
         this.drawWalkingDedMoroz(ctx, timeSec);
       }
+    }
+
+    if (this.penguin) {
+      this.drawPenguin(ctx, timeSec);
     }
 
     if (this.sheep) {
@@ -872,8 +1475,6 @@ export class CharactersLayer {
       bounce = jumpArc;
     } else if (this.celebrationMode) {
       bounce = Math.abs(Math.sin(timeSec * 8.5)) * 18;
-    } else if (this.finaleMode && isPaused) {
-      bounce = Math.abs(Math.sin(timeSec * 6.5)) * 11;
     } else if (!isPaused) {
       bounce = Math.abs(Math.sin(s.walkPhase)) * 7;
     }
@@ -929,9 +1530,8 @@ export class CharactersLayer {
           let lift = 0;
           if (s.jumpTimer > 0) {
             angle = (leg.isFront ? -0.36 : 0.36) * Math.sin(jumpProgress * Math.PI);
-          } else if (this.celebrationMode || (this.finaleMode && isPaused)) {
-            angle = Math.sin(timeSec * 8.5 + leg.phase) * 0.34;
-            lift = Math.max(0, -Math.cos(timeSec * 8.5 + leg.phase)) * 6 * s.scale;
+          } else if (this.celebrationMode) {
+            angle = (leg.isFront ? -0.3 : 0.3) * Math.abs(Math.sin(timeSec * 8.5));
           } else if (!isPaused) {
             angle = Math.sin(s.walkPhase + leg.phase) * 0.34;
             lift = Math.max(0, -Math.cos(s.walkPhase + leg.phase)) * 6 * s.scale;
@@ -1465,6 +2065,209 @@ export class CharactersLayer {
 
     // Корпус и полозья саней поверх нижней части шубы
     this.drawSleighGeometry(ctx);
+
+    ctx.restore();
+  }
+
+  drawSnegurochka(ctx, timeSec) {
+    const sn = this.snegurochka;
+    const sprite = this.sprites.snegurochka;
+    if (!sprite.ready) return;
+
+    if (!this.snegurochkaRig) {
+      this.snegurochkaRig = this.buildSnegurochkaRig(sprite.img);
+    }
+
+    const isPaused = sn.pausing > 0;
+    const stepBounce = isPaused ? 0 : Math.abs(Math.sin(sn.walkPhase)) * 4.5;
+    const groundY = this.h - 14 * sn.scale;
+    this.drawContactShadow(ctx, sn.x, groundY, 44 * sn.scale, 11 * sn.scale, 0.44);
+
+    const img = sprite.img;
+    const drawH = 186 * sn.scale;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    const ox = -drawW * 0.5;
+    const oy = -drawH + 6 * sn.scale;
+    const sway = sn.magicTimer > 0
+      ? Math.sin((1 - sn.magicTimer / 1.15) * Math.PI * 2) * 0.08
+      : isPaused
+        ? Math.sin(timeSec * 2.2) * 0.02
+        : Math.sin(sn.walkPhase) * 0.025;
+
+    ctx.save();
+    ctx.translate(sn.x, groundY - stepBounce * sn.scale);
+    ctx.scale(sn.dir, 1);
+    ctx.rotate(sway);
+
+    if (this.snegurochkaRig) {
+      const rig = this.snegurochkaRig;
+      const sx = drawW / rig.iw;
+      const sy = drawH / rig.ih;
+
+      for (const leg of rig.legs) {
+        let angle = 0;
+        let lift = 0;
+        if (!isPaused) {
+          angle = Math.sin(sn.walkPhase + leg.phase) * 0.11;
+          lift = Math.max(0, -Math.cos(sn.walkPhase + leg.phase)) * 3.5 * sn.scale;
+        }
+        ctx.save();
+        ctx.translate(ox + leg.px * sx, oy + leg.py * sy - lift);
+        ctx.rotate(angle);
+        ctx.drawImage(
+          leg.canvas,
+          (leg.sx - leg.px) * sx,
+          (leg.sy - leg.py) * sy,
+          leg.sw * sx,
+          leg.sh * sy
+        );
+        ctx.restore();
+      }
+      ctx.drawImage(rig.body, ox, oy, drawW, drawH);
+    } else {
+      ctx.drawImage(img, ox, oy, drawW, drawH);
+    }
+
+    if (sn.magicTimer > 0) {
+      const ga = Math.sin((1 - sn.magicTimer / 1.15) * Math.PI) * 0.42;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const g = ctx.createRadialGradient(0, -drawH * 0.55, 6, 0, -drawH * 0.55, drawW * 1.1);
+      g.addColorStop(0, `rgba(195, 240, 255, ${ga})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, -drawH * 0.55, drawW * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawPenguin(ctx, timeSec) {
+    const p = this.penguin;
+    const sprite = this.sprites.penguin;
+    if (!sprite.ready) return;
+
+    if (!this.penguinRig) {
+      this.penguinRig = this.buildPenguinRig(sprite.img);
+    }
+
+    const isSliding = p.slideTimer > 0;
+    const slideProgress = isSliding ? 1 - p.slideTimer / p.slideDuration : 0;
+    // Плавный наклон на животик, скольжение и подъём обратно
+    const slideBlend = isSliding
+      ? slideProgress < 0.16
+        ? slideProgress / 0.16
+        : slideProgress > 0.84
+          ? (1 - slideProgress) / 0.16
+          : 1
+      : 0;
+    const waddleBounce = isSliding ? 0 : Math.abs(Math.sin(p.walkPhase)) * 5;
+    const groundY = this.h - 14 * p.scale;
+
+    this.drawContactShadow(
+      ctx,
+      p.x,
+      groundY,
+      (40 + slideBlend * 22) * p.scale,
+      10 * p.scale,
+      0.44
+    );
+
+    const img = sprite.img;
+    const drawH = 128 * p.scale;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    const ox = -drawW * 0.5;
+    const oy = -drawH + 6 * p.scale;
+    const waddleRoll = isSliding
+      ? slideBlend * 1.16
+      : Math.sin(p.walkPhase) * 0.11;
+    const slideDrop = slideBlend * 26 * p.scale;
+
+    ctx.save();
+    ctx.translate(p.x, groundY - (waddleBounce * p.scale) - (slideBlend * 22 * p.scale));
+    ctx.scale(p.dir, 1);
+    ctx.translate(0, slideDrop);
+    ctx.rotate(waddleRoll);
+
+    if (this.penguinRig && !isSliding) {
+      const rig = this.penguinRig;
+      const sx = drawW / rig.iw;
+      const sy = drawH / rig.ih;
+
+      for (const leg of rig.legs) {
+        const angle = Math.sin(p.walkPhase + leg.phase) * 0.25;
+        const lift = Math.max(0, -Math.cos(p.walkPhase + leg.phase)) * 4 * p.scale;
+        ctx.save();
+        ctx.translate(ox + leg.px * sx, oy + leg.py * sy - lift);
+        ctx.rotate(angle);
+        ctx.drawImage(
+          leg.canvas,
+          (leg.sx - leg.px) * sx,
+          (leg.sy - leg.py) * sy,
+          leg.sw * sx,
+          leg.sh * sy
+        );
+        ctx.restore();
+      }
+      ctx.drawImage(rig.body, ox, oy, drawW, drawH);
+    } else {
+      ctx.drawImage(img, ox, oy, drawW, drawH);
+    }
+
+    ctx.restore();
+  }
+
+  drawOwl(ctx, timeSec) {
+    const o = this.owl;
+    const sprite = this.sprites.owl;
+    if (!sprite.ready) return;
+
+    if (!this.owlRig) {
+      this.owlRig = this.buildOwlRig(sprite.img);
+    }
+
+    const img = sprite.img;
+    const drawW = 165 * o.scale;
+    const drawH = drawW * (img.naturalHeight / img.naturalWidth);
+    const ox = -drawW * 0.5;
+    const oy = -drawH * 0.5;
+    const wingAngle = Math.sin(o.flapPhase) * 0.38;
+    const bodyBob = -Math.sin(o.flapPhase) * 5 * o.scale;
+    const pitch = Math.cos(o.flapPhase) * 0.04 + (o.swoopTimer > 0 ? 0.08 : 0);
+
+    ctx.save();
+    ctx.translate(o.x, o.y + bodyBob);
+    ctx.scale(o.dir, 1);
+    ctx.rotate(pitch);
+
+    if (this.owlRig) {
+      const rig = this.owlRig;
+      const sx = drawW / rig.iw;
+      const sy = drawH / rig.ih;
+
+      // Настоящие взмахи обоих крыльев вокруг плеч (без сплющивания головы и тела)
+      for (const wing of rig.wings) {
+        const angle = wing.isRight ? -wingAngle : wingAngle;
+        ctx.save();
+        ctx.translate(ox + wing.px * sx, oy + wing.py * sy);
+        ctx.rotate(angle);
+        ctx.drawImage(
+          wing.canvas,
+          (wing.sx - wing.px) * sx,
+          (wing.sy - wing.py) * sy,
+          wing.sw * sx,
+          wing.sh * sy
+        );
+        ctx.restore();
+      }
+
+      ctx.drawImage(rig.body, ox, oy, drawW, drawH);
+    } else {
+      ctx.drawImage(img, ox, oy, drawW, drawH);
+    }
 
     ctx.restore();
   }

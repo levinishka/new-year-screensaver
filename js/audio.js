@@ -1,0 +1,177 @@
+export class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.buffers = {
+      countdown: null,
+      tick: null,
+      midnight: null,
+    };
+    this.countdownPlaying = false;
+    this.activeCountdownSource = null;
+  }
+
+  async unlock() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.preloadCustomAudio();
+    }
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
+  }
+
+  async preloadCustomAudio() {
+    await Promise.all([
+      this.tryLoadSlot('countdown', ['audio/countdown.mp3', 'audio/countdown.wav']),
+      this.tryLoadSlot('tick', ['audio/tick.mp3', 'audio/tick.wav']),
+      this.tryLoadSlot('midnight', ['audio/midnight.mp3', 'audio/midnight.wav']),
+    ]);
+  }
+
+  async tryLoadSlot(slot, paths) {
+    for (const url of paths) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const arr = await res.arrayBuffer();
+        const decoded = await this.ctx.decodeAudioData(arr);
+        this.buffers[slot] = decoded;
+        return;
+      } catch {
+        // Файл не найден или формат не поддерживается — идём дальше
+      }
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.muted && this.activeCountdownSource) {
+      try {
+        this.activeCountdownSource.stop();
+      } catch {
+        // ignore
+      }
+      this.activeCountdownSource = null;
+      this.countdownPlaying = false;
+    }
+    return this.muted;
+  }
+
+  isMuted() {
+    return this.muted;
+  }
+
+  playCountdownStart() {
+    if (this.muted || !this.ctx) return;
+    if (this.buffers.countdown) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers.countdown;
+      src.connect(this.ctx.destination);
+      src.onended = () => {
+        this.countdownPlaying = false;
+        this.activeCountdownSource = null;
+      };
+      this.countdownPlaying = true;
+      this.activeCountdownSource = src;
+      src.start();
+    }
+  }
+
+  playTick(secondsLeft) {
+    if (this.muted || !this.ctx || this.countdownPlaying) return;
+
+    if (this.buffers.tick) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers.tick;
+      src.connect(this.ctx.destination);
+      src.start();
+      return;
+    }
+
+    // Встроенный глубокий колокольный удар курантов
+    this.synthBellStrike(secondsLeft <= 3 ? 246.94 : 220.0, 0.55, 2.2);
+  }
+
+  playMidnight() {
+    if (this.muted || !this.ctx) return;
+
+    if (this.activeCountdownSource) {
+      try {
+        this.activeCountdownSource.stop();
+      } catch {
+        // ignore
+      }
+      this.activeCountdownSource = null;
+      this.countdownPlaying = false;
+    }
+
+    if (this.buffers.midnight) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers.midnight;
+      src.connect(this.ctx.destination);
+      src.start();
+      return;
+    }
+
+    // Праздничный большой удар колокола + тёплый мажорный аккорд
+    this.synthBellStrike(196.0, 0.75, 4.2);
+    setTimeout(() => this.synthFestiveChord(), 180);
+  }
+
+  synthBellStrike(baseFreq, volume, decaySec) {
+    const now = this.ctx.currentTime;
+    const master = this.ctx.createGain();
+    master.gain.setValueAtTime(volume, now);
+    master.connect(this.ctx.destination);
+
+    // Обертоны бронзового колокола
+    const partials = [
+      { ratio: 0.5, gain: 0.45, dur: decaySec * 1.15 },
+      { ratio: 1.0, gain: 0.85, dur: decaySec },
+      { ratio: 1.183, gain: 0.35, dur: decaySec * 0.75 },
+      { ratio: 1.506, gain: 0.32, dur: decaySec * 0.7 },
+      { ratio: 2.0, gain: 0.42, dur: decaySec * 0.65 },
+      { ratio: 2.514, gain: 0.2, dur: decaySec * 0.45 },
+      { ratio: 3.01, gain: 0.14, dur: decaySec * 0.35 },
+    ];
+
+    for (const p of partials) {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq * p.ratio, now);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(p.gain * 0.32, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + p.dur + 0.05);
+    }
+  }
+
+  synthFestiveChord() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const freqs = [261.63, 329.63, 392.0, 523.25, 659.25]; // C4 E4 G4 C5 E5
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx < 2 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, now);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.09, now + 0.12 + idx * 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 4.5);
+
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 4.6);
+    });
+  }
+}

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>С Новым 2027 годом — Заставка</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <canvas id="overlay-canvas" aria-hidden="true"></canvas>
+
+  <div id="finale-dimmer" aria-hidden="true"></div>
+
+  <!-- Стартовый экран для разблокировки звука и перехода в полноэкранный режим -->
+  <div id="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="start-card">
+      <div class="start-badge">2027 • Новогодняя заставка</div>
+      <h1 id="start-title">Готовы к празднику?</h1>
+      <p class="start-subtitle">
+        Нажмите кнопку ниже, чтобы развернуть заставку на весь экран и включить звук курантов к полуночи.
+      </p>
+      <button id="start-btn" type="button">Запустить заставку на весь экран</button>
+      <div class="start-hints">
+        <span><kbd>T</kbd> тест финала</span>
+        <span><kbd>N</kbd> сменить фон</span>
+        <span><kbd>S</kbd> барашек</span>
+        <span><kbd>H</kbd> все клавиши</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Основной обратный отсчёт по центру -->
+  <main id="countdown-stage">
+    <section id="countdown-card" aria-live="off">
+      <div class="countdown-kicker">До Нового 2027 года</div>
+      <div id="countdown-grid" class="countdown-grid">
+        <div class="time-unit" id="unit-days">
+          <div class="time-value" id="val-days">00</div>
+          <div class="time-label" id="lbl-days">дней</div>
+        </div>
+        <div class="time-sep" id="sep-days" aria-hidden="true">:</div>
+        <div class="time-unit">
+          <div class="time-value" id="val-hours">00</div>
+          <div class="time-label" id="lbl-hours">часов</div>
+        </div>
+        <div class="time-sep" aria-hidden="true">:</div>
+        <div class="time-unit">
+          <div class="time-value" id="val-minutes">00</div>
+          <div class="time-label" id="lbl-minutes">минут</div>
+        </div>
+        <div class="time-sep" aria-hidden="true">:</div>
+        <div class="time-unit">
+          <div class="time-value" id="val-seconds">00</div>
+          <div class="time-label" id="lbl-seconds">секунд</div>
+        </div>
+      </div>
+      <div id="post-midnight-clock" class="post-midnight-clock hidden">
+        <div class="post-midnight-greeting">С Новым 2027 годом!</div>
+        <div class="post-midnight-time" id="current-time-display">00:00</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Полноэкранный отсчёт последних 12 секунд -->
+  <div id="finale-overlay" class="hidden" aria-live="assertive">
+    <div id="finale-number">12</div>
+    <div class="finale-caption">До Нового года</div>
+  </div>
+
+  <!-- Полночное поздравление -->
+  <div id="midnight-overlay" class="hidden" role="status" aria-live="polite">
+    <div class="midnight-content">
+      <div class="midnight-year">2027</div>
+      <h2 class="midnight-title">С Новым годом!</h2>
+      <p class="midnight-subtitle">Пусть этот год будет тёплым, счастливым и светлым</p>
+    </div>
+  </div>
+
+  <!-- Карточка пожеланий внизу экрана -->
+  <aside id="wish-card" class="hidden" aria-live="polite">
+    <p id="wish-text"></p>
+  </aside>
+
+  <!-- Индикатор тестового режима -->
+  <div id="test-badge" class="hidden">Тест финала • <kbd>T</kbd> или <kbd>Esc</kbd> для выхода</div>
+
+  <!-- Скрываемый HUD управления -->
+  <div id="hud-controls" class="hud-hidden">
+    <span id="scene-pill" class="hud-pill">Уютная комната</span>
+    <button id="btn-mute" class="hud-btn" type="button" title="Звук (M)">🔊</button>
+    <button id="btn-fullscreen" class="hud-btn" type="button" title="Полный экран (F)">⛶</button>
+    <button id="btn-help" class="hud-btn" type="button" title="Горячие клавиши (H)">?</button>
+  </div>
+
+  <!-- Подсказка по горячим клавишам -->
+  <div id="help-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="help-card">
+      <div class="help-header">
+        <h3 id="help-title">Управление заставкой</h3>
+        <button id="help-close" class="hud-btn" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <ul class="help-list">
+        <li><kbd>T</kbd><span>Тест финала (запуск за 15 секунд до полуночи)</span></li>
+        <li><kbd>N</kbd><span>Переключить сцену фона</span></li>
+        <li><kbd>S</kbd><span>Выпустить барашка (повторно — прыжок!)</span></li>
+        <li><kbd>D</kbd><span>Выпустить Деда Мороза (повторно — взмах посохом!)</span></li>
+        <li><kbd>G</kbd><span>Показать ёлочку или снеговика</span></li>
+        <li><kbd>W</kbd><span>Показать следующее пожелание</span></li>
+        <li><kbd>M</kbd><span>Включить / выключить звук</span></li>
+        <li><kbd>F</kbd><span>Полноэкранный режим</span></li>
+        <li><kbd>H</kbd><span>Показать / скрыть эту подсказку</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -90,8 +90,16 @@ export class AudioEngine {
       return;
     }
 
-    // Встроенный глубокий колокольный удар курантов
-    this.synthBellStrike(secondsLeft <= 3 ? 246.94 : 220.0, 0.55, 2.2);
+    // Светлый хрустальный «дзынь» с плавным подъёмом на последних 3 секундах
+    if (secondsLeft === 3) {
+      this.synthChimeDing(1174.66, 0.56, 1.4); // D6
+    } else if (secondsLeft === 2) {
+      this.synthChimeDing(1318.51, 0.6, 1.45); // E6
+    } else if (secondsLeft === 1) {
+      this.synthChimeDing(1567.98, 0.64, 1.5); // G6
+    } else {
+      this.synthChimeDing(1046.5, 0.52, 1.35); // C6
+    }
   }
 
   playMidnight() {
@@ -115,9 +123,48 @@ export class AudioEngine {
       return;
     }
 
-    // Праздничный большой удар колокола + тёплый мажорный аккорд
-    this.synthBellStrike(196.0, 0.75, 4.2);
+    // Яркий праздничный перезвон «дзынь!» + тёплый мажорный аккорд
+    this.synthChimeDing(1046.5, 0.68, 2.8);
+    setTimeout(() => {
+      if (this.ctx && !this.muted) {
+        this.synthChimeDing(2093.0, 0.42, 2.4);
+      }
+    }, 60);
     setTimeout(() => this.synthFestiveChord(), 180);
+  }
+
+  synthChimeDing(baseFreq, volume = 0.55, decaySec = 1.4) {
+    const now = this.ctx.currentTime;
+    const master = this.ctx.createGain();
+    master.gain.setValueAtTime(volume, now);
+    master.connect(this.ctx.destination);
+
+    // Искрящиеся обертоны хрустального колокольчика / глокеншпиля
+    const partials = [
+      { ratio: 1.0, gain: 0.9, dur: decaySec },
+      { ratio: 1.003, gain: 0.22, dur: decaySec * 0.85 },
+      { ratio: 2.0, gain: 0.34, dur: decaySec * 0.62 },
+      { ratio: 2.756, gain: 0.26, dur: decaySec * 0.35 },
+      { ratio: 4.02, gain: 0.12, dur: decaySec * 0.18 },
+      // Короткий звонкий щелчок «дз-» в самом начале
+      { ratio: 5.2, gain: 0.08, dur: 0.025 },
+    ];
+
+    for (const p of partials) {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq * p.ratio, now);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(p.gain * 0.34, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + p.dur + 0.04);
+    }
   }
 
   synthBellStrike(baseFreq, volume, decaySec) {

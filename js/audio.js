@@ -6,9 +6,12 @@ export class AudioEngine {
       countdown: null,
       tick: null,
       midnight: null,
+      fireworks: null,
     };
     this.countdownPlaying = false;
     this.activeCountdownSource = null;
+    this.activeFireworksSource = null;
+    this.fireworksTimer = null;
   }
 
   async unlock() {
@@ -27,6 +30,7 @@ export class AudioEngine {
       this.tryLoadSlot('countdown', ['audio/countdown.mp3', 'audio/countdown.wav']),
       this.tryLoadSlot('tick', ['audio/tick.mp3', 'audio/tick.wav']),
       this.tryLoadSlot('midnight', ['audio/midnight.mp3', 'audio/midnight.wav']),
+      this.tryLoadSlot('fireworks', ['audio/fireworks.mp3', 'audio/fireworks.m4a', 'audio/fireworks.wav']),
     ]);
   }
 
@@ -45,16 +49,34 @@ export class AudioEngine {
     }
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
-    if (this.muted && this.activeCountdownSource) {
+  stopFireworks() {
+    if (this.fireworksTimer) {
+      clearTimeout(this.fireworksTimer);
+      this.fireworksTimer = null;
+    }
+    if (this.activeFireworksSource) {
       try {
-        this.activeCountdownSource.stop();
+        this.activeFireworksSource.stop();
       } catch {
         // ignore
       }
-      this.activeCountdownSource = null;
-      this.countdownPlaying = false;
+      this.activeFireworksSource = null;
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.muted) {
+      if (this.activeCountdownSource) {
+        try {
+          this.activeCountdownSource.stop();
+        } catch {
+          // ignore
+        }
+        this.activeCountdownSource = null;
+        this.countdownPlaying = false;
+      }
+      this.stopFireworks();
     }
     return this.muted;
   }
@@ -120,17 +142,42 @@ export class AudioEngine {
       src.buffer = this.buffers.midnight;
       src.connect(this.ctx.destination);
       src.start();
-      return;
+    } else {
+      // Яркий праздничный перезвон «дзынь!» + тёплый мажорный аккорд
+      this.synthChimeDing(1046.5, 0.68, 2.8);
+      setTimeout(() => {
+        if (this.ctx && !this.muted) {
+          this.synthChimeDing(2093.0, 0.42, 2.4);
+        }
+      }, 60);
+      setTimeout(() => this.synthFestiveChord(), 180);
     }
 
-    // Яркий праздничный перезвон «дзынь!» + тёплый мажорный аккорд
-    this.synthChimeDing(1046.5, 0.68, 2.8);
-    setTimeout(() => {
-      if (this.ctx && !this.muted) {
-        this.synthChimeDing(2093.0, 0.42, 2.4);
-      }
-    }, 60);
-    setTimeout(() => this.synthFestiveChord(), 180);
+    // Звук салюта сразу после полночного удара
+    this.stopFireworks();
+    if (this.buffers.fireworks) {
+      this.fireworksTimer = setTimeout(() => {
+        this.fireworksTimer = null;
+        if (this.muted || !this.ctx || !this.buffers.fireworks) return;
+        const now = this.ctx.currentTime;
+        const fw = this.ctx.createBufferSource();
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.85, now);
+        gain.gain.setValueAtTime(0.85, now + 22.0);
+        gain.gain.linearRampToValueAtTime(0.0001, now + 24.6);
+        fw.buffer = this.buffers.fireworks;
+        fw.connect(gain);
+        gain.connect(this.ctx.destination);
+        fw.onended = () => {
+          if (this.activeFireworksSource === fw) {
+            this.activeFireworksSource = null;
+          }
+        };
+        this.activeFireworksSource = fw;
+        fw.start(now);
+        fw.stop(now + 24.65);
+      }, 350);
+    }
   }
 
   synthChimeDing(baseFreq, volume = 0.55, decaySec = 1.4) {

@@ -32,6 +32,7 @@ export class CountdownController {
     this.mode = 'normal'; // 'normal' | 'finale' | 'midnight' | 'post-midnight'
     this.lastFinaleSec = null;
     this.midnightAtMs = null;
+    this.postMidnightAtMs = 0;
 
     this.testActive = false;
     this.testTargetMs = 0;
@@ -58,6 +59,7 @@ export class CountdownController {
     this.testActive = false;
     this.lastFinaleSec = null;
     this.els.testBadge.classList.add('hidden');
+    this.audio.stopFireworks();
     this.sceneManager.setCelebrationMode(false);
     this.characters.setFinaleMode(false);
     this.characters.setCelebrationMode(false);
@@ -90,6 +92,7 @@ export class CountdownController {
 
     if (diffMs > CONFIG.finaleSeconds * 1000) {
       if (this.mode !== 'normal') {
+        this.audio.stopFireworks();
         this.sceneManager.setCelebrationMode(false);
         this.characters.setCelebrationMode(false);
         this.setMode('normal');
@@ -120,19 +123,20 @@ export class CountdownController {
       this.characters.setCelebrationMode(true);
     } else if (this.mode === 'midnight') {
       const elapsedMidnight = nowMs - this.midnightAtMs;
-      const limit = this.testActive ? 12000 : CONFIG.midnightBannerDurationMs;
+      const limit = CONFIG.midnightBannerDurationMs;
       if (elapsedMidnight >= limit) {
-        if (this.testActive) {
-          this.stopTestFinale();
-        } else {
-          this.sceneManager.setCelebrationMode(false);
-          this.characters.setCelebrationMode(false);
-          this.setMode('post-midnight');
-        }
+        this.audio.stopFireworks();
+        this.sceneManager.setCelebrationMode(false);
+        this.characters.setCelebrationMode(false);
+        this.postMidnightAtMs = nowMs;
+        this.setMode('post-midnight');
       }
     } else if (this.mode === 'post-midnight') {
       const d = new Date(nowMs);
       this.els.currentTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      if (this.testActive && nowMs - this.postMidnightAtMs >= 5000) {
+        this.stopTestFinale();
+      }
     }
   }
 

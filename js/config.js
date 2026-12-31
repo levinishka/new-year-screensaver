@@ -7,8 +7,8 @@ export const CONFIG = {
   sceneTransitionMs: 3000,        // 3 секунды
 
   // Пожелания из файла wishes.txt
-  wishIntervalMs: 20 * 60 * 1000, // раз в 20 минут
-  wishDisplayMs: 18 * 1000,       // показывается 18 секунд
+  wishIntervalMs: 5 * 60 * 1000,  // раз в 5 минут
+  wishDisplayMs: 60 * 1000,       // показывается 1 минуту
   wishInitialDelayMs: 15 * 1000,  // первое приветственное пожелание через 15 секунд после старта
 
   // Появление барашка внизу экрана
@@ -45,5 +45,5 @@ export const CONFIG = {
   // Финал перед полуночью
   finaleSeconds: 12,              // за 12 секунд цифры становятся на весь экран
   testFinaleStartSeconds: 15,     // при нажатии T тест начинается с 15 секунд
-  midnightBannerDurationMs: 2 * 60 * 1000, // сколько держится полноэкранный баннер в полночь
+  midnightBannerDurationMs: 25 * 1000, // сколько держится полноэкранный баннер и усиленный салют в полночь
 };
